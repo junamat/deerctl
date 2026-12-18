@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>deerctl</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{
+  --bg:#0b0c0e;--rail:#0f1013;--panel:#141619;--elev:#1b1d21;--cap:#212429;--cap-hi:#292d33;--cap-edge:#16181b;
+  --line:#25282d;--fg:#ececee;--mute:#868b94;--faint:#4a4f57;
+  --acc:#ffb020;--acc-ink:#1d1300;--acc-soft:rgba(255,176,32,.14);--bad:#ff5d5d;--good:#4fd48a;
+  --u:58px;--r:9px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.4 Inter,"SF Pro Text",system-ui,sans-serif;display:grid;grid-template-columns:76px 1fr;overflow:hidden;-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+
+/* rail */
+nav{background:var(--rail);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:14px 0;gap:4px}
+.logo{width:36px;height:36px;margin-bottom:18px;color:var(--acc)}
+nav button{width:60px;height:58px;border:0;background:none;border-radius:12px;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:10.5px;cursor:pointer;letter-spacing:.2px}
+nav button svg{width:22px;height:22px}
+nav button:hover{color:var(--fg);background:var(--elev)}
+nav button.on{color:var(--acc);background:var(--acc-soft)}
+
+/* app */
+.app{display:grid;grid-template-rows:auto auto 1fr;min-width:0;height:100vh}
+header{display:flex;align-items:center;gap:10px;padding:14px 28px}
+.title{font-size:20px;font-weight:650;letter-spacing:-.2px;margin-right:6px}
+.sp{flex:1}
+.btn{height:36px;padding:0 14px;border-radius:9px;border:1px solid var(--line);background:var(--elev);cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.btn:hover{background:var(--cap-hi)}
+.btn.ghost{background:none;border-color:transparent;color:var(--mute)}.btn.ghost:hover{color:var(--fg);background:var(--elev)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:650}
+.btn.primary:disabled{opacity:.45;cursor:default}
+.btn.sm{height:30px;padding:0 10px;font-size:13px;border-radius:8px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--acc-ink);display:none}
+.btn.primary.dirty .dot{display:inline-block}
+.profile{position:relative}
+.profile select{appearance:none;height:36px;padding:0 34px 0 14px;border-radius:9px;border:1px solid var(--line);background:var(--elev);cursor:pointer;min-width:180px}
+.profile:after{content:"";position:absolute;right:14px;top:15px;border:4px solid transparent;border-top-color:var(--mute);pointer-events:none}
+.menu{position:relative}
+.menu .pop{position:absolute;right:0;top:42px;background:var(--elev);border:1px solid var(--line);border-radius:10px;padding:6px;min-width:170px;display:none;z-index:20;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+.menu.open .pop{display:block}
+.pop button{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 10px;border-radius:7px;cursor:pointer}
+.pop button:hover{background:var(--cap-hi)}.pop button.danger{color:var(--bad)}
+.offline{display:none}
+.warn{color:var(--bad);font-size:13px}.warn:empty{display:none}
+body.nodev .offline{display:inline-flex}
+
+/* board */
+.stage{display:flex;flex-direction:column;align-items:center;padding:6px 28px 18px;gap:12px}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:6px 14px;border-radius:7px;cursor:pointer;color:var(--mute);font-size:13px}
+.seg button.on{background:var(--cap-hi);color:var(--fg)}
+.seg button{white-space:nowrap}
+#p-socd .cols{grid-template-columns:400px 1fr}
+.fx{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:6px}
+.fx .chip{justify-content:flex-start;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.swatches{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.swatch{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0;box-shadow:inset 0 0 0 2px var(--panel)}
+.swatch.on{border-color:var(--fg)}
+.swatch.rainbow{background:conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red)}
+.swatch:disabled{opacity:.25;cursor:default}
+input[type=color]{width:44px;height:32px;border:1px solid var(--line);border-radius:8px;background:var(--elev);padding:2px;cursor:pointer}
+.boardbar{display:flex;gap:10px;align-items:center;min-height:38px;width:100%;justify-content:center}
+#kb{position:relative;background:linear-gradient(#17191c,#131518);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:5px;box-shadow:0 30px 60px -30px rgba(0,0,0,.8);user-select:none}
+.row{display:flex;gap:5px}
+.k{position:relative;height:var(--u);border-radius:var(--r);background:linear-gradient(var(--cap-hi),var(--cap));border:1px solid var(--cap-edge);box-shadow:inset 0 -3px 0 rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.04);cursor:pointer;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px;transition:transform .05s}
+.k:hover{filter:brightness(1.15)}
+.stage,.app,header{min-width:0}
+header{flex-wrap:wrap}
+.k .lg{font-size:var(--kfs,12.5px);font-weight:600;line-height:1.1;text-align:center;position:relative;z-index:2;word-break:break-word}
+.k .sub{position:absolute;top:4px;left:6px;font-size:9.5px;color:var(--faint);z-index:2}
+.k .val{position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:10.5px;color:var(--mute);z-index:2}
+.k .fill{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(to top,rgba(255,176,32,.55),rgba(255,176,32,.18));z-index:1;pointer-events:none}
+.k .tint{position:absolute;inset:0;background:var(--acc);opacity:0;z-index:0;pointer-events:none}
+.k.dim .lg{color:var(--faint);font-weight:500}
+.k.changed:before{content:"";position:absolute;top:5px;right:5px;width:5px;height:5px;border-radius:50%;background:var(--acc);z-index:3}
+.k.sel{outline:2px solid var(--acc);outline-offset:-1px}
+.k.sel .sub{color:var(--mute)}
+.k.down{transform:translateY(1px)}
+
+/* panel */
+.panel{border-top:1px solid var(--line);background:var(--panel);overflow:auto;padding:20px 28px}
+.panel>section{display:none;max-width:1180px;margin:0 auto}
+.panel>section.on{display:block}
+.cols{display:grid;grid-template-columns:280px 1fr;gap:28px}
+.cols.three{grid-template-columns:1fr 1fr 220px}
+h4{margin:0 0 10px;font-size:11.5px;text-transform:uppercase;letter-spacing:.9px;color:var(--mute);font-weight:600}
+.big{font-size:34px;font-weight:650;letter-spacing:-.6px}
+.big small{font-size:15px;color:var(--mute);font-weight:500;margin-left:4px}
+.hint{color:var(--mute);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{height:28px;padding:0 11px;border-radius:14px;border:1px solid var(--line);background:var(--elev);cursor:pointer;font-size:12.5px}
+.chip:hover{background:var(--cap-hi)}.chip.on{background:var(--acc-soft);border-color:var(--acc);color:var(--acc)}
+.pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px;margin-top:12px;max-height:230px;overflow:auto;padding-right:4px}
+.pickgrid button{height:40px;border-radius:8px;border:1px solid var(--line);background:var(--elev);cursor:pointer;font-size:12.5px;padding:0 4px}
+.pickgrid button:hover{border-color:var(--acc)}
+.pickgrid button.cur{background:var(--acc-soft);border-color:var(--acc)}
+.field{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.field input[type=number],.field input[type=text]{width:84px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--elev);padding:0 8px}
+.field label{display:inline-flex;gap:5px;align-items:center;font-size:13px;color:var(--mute)}
+.sel-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+
+/* sliders */
+.slider{margin:18px 0 6px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:3px;background:linear-gradient(to right,var(--acc) var(--p,50%),var(--cap-hi) var(--p,50%));outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--acc);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid var(--acc);cursor:pointer}
+input[type=range]:disabled{opacity:.35}
+.scale{display:flex;justify-content:space-between;color:var(--faint);font-size:11px}
+
+/* travel meter */
+.meter{display:flex;gap:14px;align-items:stretch;height:190px}
+.tube{position:relative;width:46px;border-radius:10px;background:var(--elev);border:1px solid var(--line);overflow:hidden}
+.tube .lvl{position:absolute;left:0;right:0;top:0;height:0;background:linear-gradient(rgba(255,176,32,.25),rgba(255,176,32,.6))}
+.tube .ap{position:absolute;left:-2px;right:-2px;height:2px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+.meterinfo{display:flex;flex-direction:column;justify-content:space-between;font-size:12.5px;color:var(--mute)}
+.meterinfo b{color:var(--fg);font-size:18px}
+
+/* toggle */
+.tog{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 14px;background:var(--elev);border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
+.tog .t{font-weight:600}.tog .d{color:var(--mute);font-size:12.5px}
+.sw{position:relative;width:42px;height:24px;flex:none}
+.sw input{opacity:0;width:0;height:0}
+.sw span{position:absolute;inset:0;border-radius:12px;background:var(--cap-hi);transition:.15s;cursor:pointer}
+.sw span:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;border-radius:50%;background:#fff;transition:.15s}
+.sw input:checked+span{background:var(--acc)}.sw input:checked+span:before{transform:translateX(18px)}
+
+.kv{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;font-size:13px}.kv dt{color:var(--mute)}.kv dd{margin:0}
+#tester{width:100%;height:38px;border-radius:9px;border:1px dashed var(--line);background:var(--bg);padding:0 12px;color:var(--fg)}
+#tester:focus{outline:none;border-color:var(--acc)}
+.pressed{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;min-height:26px}
+.pressed b{background:var(--elev);border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:12.5px;font-weight:600}
+.toast{position:fixed;bottom:20px;left:50%;transform:translate(-50%,20px);background:var(--elev);border:1px solid var(--line);padding:10px 16px;border-radius:10px;opacity:0;transition:.18s;pointer-events:none;z-index:50}
+.toast.show{opacity:1;transform:translate(-50%,0)}.toast.bad{border-color:var(--bad)}
+</style>
+</head>
+<body class="nodev">
+<nav>
+  <svg class="logo" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 28V18c0-3 2-5 6-5s6 2 6 5v10"/><path d="M12 13 7 8V3M7 8 3 6M20 13l5-5V3M25 8l4-2M9 10l-4 1M23 10l4 1"/></svg>
+  <button data-tab="remap" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h1M10 10h1M14 10h1M18 10h0M7 14h10"/></svg>Remap</button>
+  <button data-tab="act"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v18M7 8l5-5 5 5"/><path d="M5 14h14"/></svg>Actuation</button>
+  <button data-tab="rt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Rapid Trigger</button>
+  <button data-tab="socd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h12l-3-3M20 16H8l3 3"/></svg>LW / RDT</button>
+  <button data-tab="light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg>Lighting</button>
+  <button data-tab="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Settings</button>
+</nav>
+<div class="app">
+  <header>
+    <span class="title" id="tabTitle">Remap</span>
+    <button class="btn offline" id="connect"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 2v6M15 2v6M7 8h10v4a5 5 0 0 1-10 0zM12 17v5"/></svg><span id="connectTxt">Connect keyboard</span></button>
+    <span class="warn" id="devWarn"></span>
+    <span class="sp"></span>
+    <div class="profile"><select id="plist" title="Profile"></select></div>
+    <div class="menu" id="pmenu">
+      <button class="btn ghost" id="pmenuBtn" title="Profile actions">···</button>
+      <div class="pop">
+        <button data-act="new">New profile</button>
+        <button data-act="dup">Duplicate</button>
+        <button data-act="rename">Rename</button>
+        <button data-act="import">Import .json…</button>
+        <button data-act="export">Export .json</button>
+        <button data-act="revert">Discard changes</button>
+        <button data-act="delete" class="danger">Delete profile</button>
+      </div>
+    </div>
+    <button class="btn primary" id="apply" title="Save profile and write to keyboard (Ctrl+S)"><span class="dot"></span><span id="applyTxt">Apply</span></button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </header>
+
+  <div class="stage">
+    <div class="boardbar" id="boardbar"></div>
+    <div id="kb"></div>
+  </div>
+
+  <div class="panel">
+    <!-- REMAP -->
+    <section id="p-remap" class="on">
+      <div class="cols">
+        <div>
+          <h4>Selected key</h4>
+          <div class="big" id="rmSel">—</div>
+          <div class="hint" id="rmFrom">Click a key on the keyboard.</div>
+          <div class="sel-actions">
+            <button class="btn sm" id="rmClear" title="Delete">Reset to default</button>
+          </div>
+          <h4 style="margin-top:22px">Test</h4>
+          <input id="tester" placeholder="Focus here and press keys…" readonly>
+          <div class="pressed" id="pressed"></div>
+        </div>
+        <div>
+          <div class="chips" id="cats"></div>
+          <div id="pickbody"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACTUATION -->
+    <section id="p-act">
+      <div class="cols three">
+        <div>
+          <h4>Actuation point</h4>
+          <div class="big num" id="actVal">—<small>mm</small></div>
+          <div class="hint" id="actSelInfo">Select keys to edit.</div>
+          <div class="slider"><input type="range" id="actRange" min="0.2" max="2" step="0.01"></div>
+          <div class="scale num"><span>0.20 mm · fast</span><span>2.00 mm · deep</span></div>
+          <div class="field"><input type="number" id="actNum" min="0.2" max="2" step="0.01"><span class="hint">mm</span>
+            <div class="chips" id="actPresets"></div></div>
+        </div>
+        <div>
+          <h4>Select</h4>
+          <div class="sel-actions" id="actQuick"></div>
+          <p class="hint" style="margin-top:14px">Click or drag across keys to select. Shift-click adds. Values are written when you press Apply.</p>
+        </div>
+        <div>
+          <h4>Live travel</h4>
+          <div class="meter"><div class="tube"><div class="lvl" id="mLvl"></div><div class="ap" id="mAp"></div></div>
+          <div class="meterinfo"><span>0.00</span><div><b class="num" id="mNow">0.00</b> mm<br><span id="mKey">press a key</span></div><span>2.00</span></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RAPID TRIGGER -->
+    <section id="p-rt">
+      <div class="cols three">
+        <div>
+          <label class="tog"><div><div class="t">Rapid Trigger</div><div class="d">Keys reset as soon as they move up, not at a fixed point.</div></div><span class="sw"><input type="checkbox" id="rtOn"><span></span></span></label>
+          <label class="tog"><div><div class="t">Same press &amp; release</div><div class="d">Edit both sensitivities together.</div></div><span class="sw"><input type="checkbox" id="rtLink" checked><span></span></span></label>
+          <h4 style="margin-top:16px">Select</h4>
+          <div class="sel-actions" id="rtQuick"></div>
+        </div>
+        <div>
+          <h4>Press sensitivity</h4>
+          <div class="big num" id="dnVal">—<small>mm</small></div>
+          <div class="slider"><input type="range" id="dnRange" min="0.01" max="2" step="0.01"></div>
+          <h4 style="margin-top:18px">Release sensitivity</h4>
+          <div class="big num" id="upVal">—<small>mm</small></div>
+          <div class="slider"><input type="range" id="upRange" min="0.01" max="2" step="0.01"></div>
+          <div class="scale num"><span>0.01 mm · twitchy</span><span>2.00 mm · calm</span></div>
+          <div class="hint" id="rtSelInfo" style="margin-top:10px">Select keys to edit.</div>
+        </div>
+        <div>
+          <h4>Live travel</h4>
+          <div class="meter"><div class="tube"><div class="lvl" id="mLvl2"></div><div class="ap" id="mAp2"></div></div>
+          <div class="meterinfo"><span>0.00</span><div><b class="num" id="mNow2">0.00</b> mm<br><span id="mKey2">press a key</span></div><span>2.00</span></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LW / RDT -->
+    <section id="p-socd">
+      <div class="cols">
+        <div>
+          <h4>Mode</h4>
+          <div class="seg" id="socdMode"></div>
+          <p class="hint" id="socdDesc" style="margin-top:12px"></p>
+          <p class="hint" id="socdNote"></p>
+        </div>
+        <div>
+          <h4 id="pairsTitle">Pairs</h4>
+          <div class="hint" id="pairHint"></div>
+          <div class="chips" id="pairs" style="margin-top:10px"></div>
+          <h4 style="margin-top:20px">Presets</h4>
+          <div class="sel-actions" id="socdPresets"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIGHTING -->
+    <section id="p-light">
+      <div class="cols three">
+        <div>
+          <h4>Effect</h4>
+          <div class="fx" id="fxList"></div>
+        </div>
+        <div>
+          <h4>Brightness</h4>
+          <div class="big num" id="brVal">9</div>
+          <div class="slider"><input type="range" id="brRange" min="0" max="9" step="1"></div>
+          <h4 style="margin-top:18px">Speed</h4>
+          <div class="big num" id="spVal">5</div>
+          <div class="slider"><input type="range" id="spRange" min="0" max="9" step="1"></div>
+          <h4 style="margin-top:18px">Color</h4>
+          <div class="swatches" id="swatches"></div>
+          <p class="hint" id="lightHint" style="margin-top:12px"></p>
+        </div>
+        <div id="paintBox">
+          <h4>Paint keys</h4>
+          <div class="swatches" id="paintSw"><input type="color" id="paint" value="#ff4400"></div>
+          <div class="sel-actions" style="margin-top:12px">
+            <button class="btn sm" id="paintSel">Paint selected</button>
+            <button class="btn sm" id="paintClr">Clear selected</button>
+          </div>
+          <h4 style="margin-top:16px">Select</h4>
+          <div class="sel-actions" id="lightQuick"></div>
+          <p class="hint" id="paintInfo" style="margin-top:10px">Select keys, then paint.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="p-set">
+      <div class="cols">
+        <div>
+          <h4>Keyboard</h4>
+          <dl class="kv" id="devinfo"><dt>Status</dt><dd>Not connected</dd></dl>
+        </div>
+        <div>
+          <label class="tog"><div><div class="t">Turbo mode</div></div><span class="sw"><input type="checkbox" id="turbo"><span></span></span></label>
+          <label class="tog"><div><div class="t">Write actuation &amp; rapid trigger</div><div class="d">When off, Apply leaves the keyboard's analog settings alone.</div></div><span class="sw"><input type="checkbox" id="perfOn"><span></span></span></label>
+          <div class="sel-actions"><button class="btn sm" id="factoryMap">Reset keymap to factory</button><button class="btn sm" id="factoryPerf">Reset analog to factory (2.00 mm)</button></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const el=(t,a={},...c)=>{const e=document.createElement(t);for(const[k,v]of Object.entries(a)){if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(k==="class")e.className=v;else if(typeof v==="boolean"||v==null)e.toggleAttribute(k,!!v);else e.setAttribute(k,v)}e.append(...c);return e};
+
+// ---------- key catalog ----------
+const HID={40:"Enter",41:"Esc",42:"Back",43:"Tab",44:"Space",45:"-",46:"=",47:"[",48:"]",49:"\\",50:"ISO #",51:";",52:"'",53:"`",54:",",55:".",56:"/",57:"Caps",70:"PrtSc",71:"ScrLk",72:"Pause",73:"Ins",74:"Home",75:"PgUp",76:"Del",77:"End",78:"PgDn",79:"→",80:"←",81:"↓",82:"↑",83:"NumLk",84:"KP /",85:"KP *",86:"KP −",87:"KP +",88:"KP Ent",99:"KP .",100:"ISO \\",101:"Menu",102:"Power",103:"KP =",116:"Exec",117:"Help",118:"Menu2",119:"Select",120:"Stop",121:"Again",122:"Undo",123:"Cut",124:"Copy",125:"Paste",126:"Find",133:"KP ,",135:"Ro",136:"Kana",137:"Yen",138:"Henkan",139:"Muhenkan",140:"Intl6",141:"Intl7",142:"Intl8",143:"Intl9",144:"Hangul",145:"Hanja",146:"Lang3",147:"Lang4",148:"Lang5",149:"Lang6",150:"Lang7",151:"Lang8",152:"Lang9",224:"LCtrl",225:"LShift",226:"LAlt",227:"LWin",228:"RCtrl",229:"RShift",230:"RAlt",231:"RWin"};
+for(let i=0;i<26;i++)HID[4+i]=String.fromCharCode(65+i);
+for(let i=0;i<9;i++)HID[30+i]=String(i+1);HID[39]="0";
+for(let i=0;i<12;i++){HID[58+i]="F"+(i+1);HID[104+i]="F"+(13+i)}
+for(let i=0;i<9;i++)HID[89+i]="KP "+(i+1);HID[98]="KP 0";
+const hidName=c=>HID[c]??("HID "+c);
+const MODS=[[1,"LCtrl"],[2,"LShift"],[4,"LAlt"],[8,"LWin"],[16,"RCtrl"],[32,"RShift"],[64,"RAlt"],[128,"RWin"]];
+const modName=m=>MODS.filter(([b])=>m&b).map(([,n])=>n).join("+");
+const FUNC={14:"LED on/off",0:"Effect cycle",9:"Color cycle",13:"Effect pause",2:"Effect prev",1:"Effect next",4:"Bright +",5:"Bright −",7:"Speed +",8:"Speed −",16:"Win lock",78:"RDT toggle",79:"LW toggle"};
+const BOARD=[16,78,79]; // Win lock, RDT toggle, LW toggle
+const MEDIA={144:"Vol +",145:"Vol −",146:"Mute",147:"Play",148:"Stop",149:"Prev",150:"Next"};
+const MOUSE={176:"Mouse L",177:"Mouse R",178:"Mouse M",184:"Wheel ↑",181:"Wheel ↓",182:"Wheel ←",183:"Wheel →"};
+function slotName(s){
+  if(!s||!s.keyCmd)return "";
+  const c=s.keyCmd,t=s.keyType,k=s.keyCode;
+  if(c===252&&t===0)return (s.modMask?modName(s.modMask)+"+":"")+hidName(k);
+  if(c===252&&t===1)return modName(k)||"Mod";
+  if(c===251)return FUNC[k]??("Func "+k);
+  if(c===255)return "Fn";if(c===254)return "Fn2";
+  return MEDIA[c]??MOUSE[c]??`${c}/${t}/${k}`;
+}
+const K=(code,mods=0)=>({keyCmd:252,keyType:0,keyCode:code,...(mods?{modMask:mods}:{})});
+const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+const CATS={
+  "F-keys":()=>range(58,69).concat(range(104,115)).map(c=>[hidName(c),K(c)]),
+  "Letters":()=>range(4,29).map(c=>[hidName(c),K(c)]),
+  "Numbers":()=>range(30,39).map(c=>[hidName(c),K(c)]),
+  "Symbols":()=>[53,45,46,47,48,49,51,52,54,55,56,50,100].map(c=>[hidName(c),K(c)]),
+  "Navigation":()=>[41,43,40,42,76,73,74,77,75,78,80,81,82,79,44,57,70,71,72,101].map(c=>[hidName(c),K(c)]),
+  "Numpad":()=>[83,84,85,86,87,88,...range(89,99),103,133].map(c=>[hidName(c),K(c)]),
+  "Modifiers":()=>MODS.map(([b,n])=>[n,{keyCmd:252,keyType:1,keyCode:b}]),
+  "Media":()=>Object.entries(MEDIA).map(([c,n])=>[n,{keyCmd:+c,keyType:3,keyCode:0}]),
+  "Mouse":()=>Object.entries(MOUSE).map(([c,n])=>[n,{keyCmd:+c,keyType:3,keyCode:0}]),
+  "Lighting":()=>Object.entries(FUNC).filter(([c])=>!BOARD.includes(+c)).map(([c,n])=>[n,{keyCmd:251,keyType:2,keyCode:+c}]),
+  "Board":()=>BOARD.map(c=>[FUNC[c],{keyCmd:251,keyType:2,keyCode:c}]),
+  "Layers":()=>[["Fn",{keyCmd:255,keyType:3,keyCode:255}],["Fn2",{keyCmd:254,keyType:3,keyCode:254}]],
+  "System":()=>[...range(116,126),102,...range(135,152)].map(c=>[hidName(c),K(c)]),
+  "Custom":null,
+};
+
+// ---------- A75 ANSI layout: [slot, width] / ["gap", width] ----------
+const LAYOUT=[
+ [[0,1],["gap",.5],[2,1],[3,1],[4,1],[5,1],["gap",.5],[6,1],[7,1],[8,1],[9,1],["gap",.5],[10,1],[11,1],[12,1],[13,1],["gap",.5],[14,1]],
+ [[21,1],[22,1],[23,1],[24,1],[25,1],[26,1],[27,1],[28,1],[29,1],[30,1],[31,1],[32,1],[33,1],[34,2],[36,1]],
+ [[42,1.5],[43,1],[44,1],[45,1],[46,1],[47,1],[48,1],[49,1],[50,1],[51,1],[52,1],[53,1],[54,1],[55,1.5],[57,1]],
+ [[63,1.75],[64,1],[65,1],[66,1],[67,1],[68,1],[69,1],[70,1],[71,1],[72,1],[73,1],[74,1],[76,2.25],[78,1]],
+ [[84,2.25],[86,1],[87,1],[88,1],[89,1],[90,1],[91,1],[92,1],[93,1],[94,1],[95,1],[97,1.75],[98,1],[100,1]],
+ [[105,1.25],[106,1.25],[107,1.25],[111,6.25],[115,1],[116,1],[117,1],[119,1],[120,1],[121,1]],
+];
+const PHYS=LAYOUT.flat().filter(([i])=>i!=="gap").map(([i])=>i);
+const FACTORY={0:[252,0,41],2:[252,0,58],3:[252,0,59],4:[252,0,60],5:[252,0,61],6:[252,0,62],7:[252,0,63],8:[252,0,64],9:[252,0,65],10:[252,0,66],11:[252,0,67],12:[252,0,68],13:[252,0,69],14:[252,0,76],21:[252,0,53],22:[252,0,30],23:[252,0,31],24:[252,0,32],25:[252,0,33],26:[252,0,34],27:[252,0,35],28:[252,0,36],29:[252,0,37],30:[252,0,38],31:[252,0,39],32:[252,0,45],33:[252,0,46],34:[252,0,42],36:[252,0,74],42:[252,0,43],43:[252,0,20],44:[252,0,26],45:[252,0,8],46:[252,0,21],47:[252,0,23],48:[252,0,28],49:[252,0,24],50:[252,0,12],51:[252,0,18],52:[252,0,19],53:[252,0,47],54:[252,0,48],55:[252,0,49],57:[252,0,75],63:[252,0,57],64:[252,0,4],65:[252,0,22],66:[252,0,7],67:[252,0,9],68:[252,0,10],69:[252,0,11],70:[252,0,13],71:[252,0,14],72:[252,0,15],73:[252,0,51],74:[252,0,52],76:[252,0,40],78:[252,0,78],84:[252,1,2],86:[252,0,29],87:[252,0,27],88:[252,0,6],89:[252,0,25],90:[252,0,5],91:[252,0,17],92:[252,0,16],93:[252,0,54],94:[252,0,55],95:[252,0,56],97:[252,1,32],98:[252,0,82],100:[252,0,77],105:[252,1,1],106:[252,0,227],107:[252,1,4],111:[252,0,44],115:[252,1,64],116:[255,3,255],117:[254,3,254],119:[252,0,80],120:[252,0,81],121:[252,0,79]};
+const FACTORY_FN2={42:[251,2,9],98:[251,2,4],119:[251,2,2],120:[251,2,5],121:[251,2,1]};
+const LAYERS=[["keyCodeDefault","Base"],["keyCodeFn1","Fn"],["keyCodeFn2","Fn2"]];
+const FACT=[FACTORY,{},FACTORY_FN2];
+const baseLabel=i=>{const f=FACTORY[i];return f?slotName({keyCmd:f[0],keyType:f[1],keyCode:f[2]}):""};
+const factSlot=(L,i)=>{const f=FACT[L][i];return f?{keyCmd:f[0],keyType:f[1],keyCode:f[2]}:null};
+const isFactory=(L,i,s)=>{const f=FACT[L][i];return f?(s.keyCmd===f[0]&&s.keyType===f[1]&&s.keyCode===f[2]&&!s.modMask):!s.keyCmd};
+
+// ---------- profile model ----------
+const PERF_DEF={act:2.0,dn:0.15,up:0.15};
+function blankLayer(src={}){return Array.from({length:126},(_,i)=>{const f=src[i];return{keyIndex:i,keyCmd:f?f[0]:0,keyText:"",keyIcon:"",keyCode:f?f[2]:0,keyType:f?f[1]:0,textIndex:0,keyMapped:0,groupId:0,groupIndex:0}})}
+function newPerf(){return{actuation:Array(126).fill(PERF_DEF.act),down:Array(126).fill(PERF_DEF.dn),up:Array(126).fill(PERF_DEF.up),rapidTrigger:S?.dev?.connected?!!S.dev.rapidTrigger:true,turbo:S?.dev?.connected?!!S.dev.turbo:false}}
+const PV={actuation:"act",down:"dn",up:"up"};
+const pv=(f,i)=>S.prof.performance?S.prof.performance[f][i]:PERF_DEF[PV[f]];
+const rtOn=()=>S.prof.performance?S.prof.performance.rapidTrigger:!!S.dev?.rapidTrigger;
+function newProfile(name){return{hotKeyMap:{},showName:name,storageName:"deerctl_"+name,keyCodeDefault:blankLayer(FACTORY),keyCodeFn1:blankLayer(),keyCodeFn2:blankLayer(FACTORY_FN2)}}
+function normalize(p){
+  for(const[key]of LAYERS){const src=Array.isArray(p[key])?p[key]:[],out=blankLayer();
+    src.forEach((s,i)=>{const idx=Number.isInteger(s?.keyIndex)?s.keyIndex:i;if(idx>=0&&idx<126)out[idx]={...out[idx],...s,keyIndex:idx}});p[key]=out}
+  if(p.performance){const d=newPerf();for(const k of["actuation","down","up"])p.performance[k]=Array.from({length:126},(_,i)=>+p.performance[k]?.[i]||d[k][i]);p.performance.rapidTrigger??=true;p.performance.turbo??=false}
+  p.hotKeyMap??={};return p;
+}
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+// ---------- state ----------
+const S={prof:normalize(newProfile("Profile 1")),saved:null,name:null,tab:"remap",layer:0,sel:new Set(),cat:"F-keys",undo:[],dev:null,heights:new Array(126).fill(0)};
+const dirty=()=>JSON.stringify(S.prof)!==S.saved;
+function markDirty(){const d=dirty();$("#apply").classList.toggle("dirty",d);document.title=(d?"• ":"")+"deerctl"}
+function perf(){return S.prof.performance??=newPerf()}
+function snapshot(){S.undo.push(JSON.stringify(S.prof));if(S.undo.length>100)S.undo.shift()}
+
+// ---------- keyboard ----------
+const keyEls={},gapEls=[];
+function fit(){
+  const avail=$(".stage").clientWidth-56-36;
+  const u=Math.max(34,Math.min(62,Math.floor((avail-15*5)/16)));
+  document.documentElement.style.setProperty("--u",u+"px");
+  document.documentElement.style.setProperty("--kfs",Math.max(10,Math.min(13,u/4.5))+"px");
+  for(const[e,w]of gapEls)e.style.width=w*u+"px";
+  for(const row of LAYOUT)for(const[idx,w]of row)if(idx!=="gap")keyEls[idx].style.width=(w*u+(w-1)*5)+"px";
+}
+function buildKb(){
+  const kb=$("#kb");
+  for(const row of LAYOUT){const r=el("div",{class:"row"});
+    for(const[idx,w]of row){
+      if(idx==="gap"){const g=el("div",{style:"flex:none"});gapEls.push([g,w]);r.append(g);continue}
+      const k=el("div",{class:"k"},el("div",{class:"tint"}),el("div",{class:"fill"}),el("span",{class:"sub"}),el("span",{class:"lg"}),el("span",{class:"val num"}));
+      k.dataset.i=idx;keyEls[idx]=k;r.append(k);
+    }
+    kb.append(r);
+  }
+  fit();addEventListener("resize",fit);
+  let drag=null;
+  kb.addEventListener("mousedown",e=>{const k=e.target.closest(".k");if(!k)return;e.preventDefault();const i=+k.dataset.i;
+    if(S.tab==="remap"){S.sel=new Set(S.sel.has(i)&&S.sel.size===1?[]:[i]);render();return}
+    if(S.tab==="socd"){socdClick(i);return}
+    if(S.tab==="set")return;
+    if(!e.shiftKey&&!e.ctrlKey&&!e.metaKey)S.sel.clear();
+    drag=!S.sel.has(i);drag?S.sel.add(i):S.sel.delete(i);render()});
+  kb.addEventListener("mouseover",e=>{if(drag===null||S.tab==="remap"||S.tab==="socd")return;const k=e.target.closest(".k");if(!k)return;const i=+k.dataset.i;drag?S.sel.add(i):S.sel.delete(i);render()});
+  addEventListener("mouseup",()=>drag=null);
+}
+const fmt=v=>(+v).toFixed(2);
+function renderKeys(){
+  const L=S.layer,arr=S.prof[LAYERS[L][0]],p=S.prof.performance;
+  for(const i of PHYS){const k=keyEls[i],s=arr[i];
+    let lg,sub="",val="",changed=false,dim=false,tint=0,bg="";
+    if(S.tab==="remap"){const n=slotName(s);lg=n||(L?"":"—");dim=!n;sub=L?baseLabel(i):"";changed=!isFactory(L,i,s)}
+    else{lg=baseLabel(i)||slotName(S.prof.keyCodeDefault[i]);
+      if(S.tab==="act"){const a=p?p.actuation[i]:PERF_DEF.act;val=fmt(a);tint=(2.05-a)/1.85*.2;changed=!!p&&a!==PERF_DEF.act}
+      else if(S.tab==="socd"){const m=socdMark(i);val=m;tint=m?.22:0;changed=false}
+      else if(S.tab==="light"){const L=curLight(),c=L.mode===CUSTOM&&L.keys[i];bg=c?"#"+c:"";tint=c?.6:0}
+      else if(S.tab==="rt"){const d=pv("down",i),u=pv("up",i),on=rtOn();val=on?(d===u?fmt(d):fmt(d)+"/"+fmt(u)):"off";tint=on?(2.05-d)/2.04*.16:0}}
+    k.querySelector(".lg").textContent=lg;k.querySelector(".sub").textContent=sub;k.querySelector(".val").textContent=val;
+    const t=k.querySelector(".tint");t.style.opacity=tint;t.style.background=bg;
+    k.classList.toggle("dim",!!dim);k.classList.toggle("changed",!!changed);k.classList.toggle("sel",S.sel.has(i)||S.pend===i);
+  }
+}
+function renderBoardbar(){
+  const b=$("#boardbar");b.textContent="";
+  if(S.tab==="remap"){const seg=el("div",{class:"seg"});LAYERS.forEach(([,n],i)=>seg.append(el("button",{class:i===S.layer?"on":"",onclick:()=>{S.layer=i;render()}},n+" layer")));b.append(seg)}
+}
+
+// ---------- remap panel ----------
+function buildCats(){const c=$("#cats");c.textContent="";for(const n of Object.keys(CATS))c.append(el("button",{class:"chip"+(n===S.cat?" on":""),onclick:()=>{S.cat=n;buildCats();renderPick()}},n))}
+function renderPick(){
+  const body=$("#pickbody");body.textContent="";const cur=selSlot();
+  if(CATS[S.cat]){const g=el("div",{class:"pickgrid"});
+    for(const[n,s]of CATS[S.cat]()){const on=cur&&cur.keyCmd===s.keyCmd&&cur.keyType===s.keyType&&cur.keyCode===s.keyCode&&!cur.modMask;g.append(el("button",{class:on?"cur":"",onclick:()=>assign(s)},n))}
+    body.append(g);return}
+  const usage=el("input",{type:"number",min:0,max:255,value:104}),prev=el("span",{class:"hint"});
+  const boxes=MODS.map(([b,n])=>{const cb=el("input",{type:"checkbox"});cb.dataset.b=b;return[cb,el("label",{},cb,n)]});
+  const mask=()=>boxes.reduce((m,[cb])=>m|(cb.checked?+cb.dataset.b:0),0);
+  const upd=()=>{const m=mask();prev.textContent="= "+slotName(K(+usage.value||0,m))+(m?" (combo, experimental)":"")};
+  usage.oninput=upd;boxes.forEach(([cb])=>cb.onchange=upd);upd();
+  const rc=el("input",{type:"number",min:0,max:255,value:252}),rt=el("input",{type:"number",min:0,max:4,value:0}),rk=el("input",{type:"number",min:0,max:255,value:0});
+  body.append(
+    el("div",{class:"field"},el("label",{},"HID usage",usage),prev,el("button",{class:"btn sm",onclick:()=>{const c=+usage.value;if(c>=0&&c<=255)assign(K(c,mask()))}},"Assign")),
+    el("div",{class:"field"},...boxes.map(x=>x[1])),
+    el("h4",{style:"margin-top:20px"},"Raw slot"),
+    el("div",{class:"field"},el("label",{},"cmd",rc),el("label",{},"type",rt),el("label",{},"code",rk),el("button",{class:"btn sm",onclick:()=>assign({keyCmd:+rc.value&255,keyType:+rt.value,keyCode:+rk.value&255})},"Assign")));
+}
+function selOne(){return S.sel.size===1?[...S.sel][0]:null}
+function selSlot(){const i=selOne();return i==null?null:S.prof[LAYERS[S.layer][0]][i]}
+function renderRemapPanel(){
+  const i=selOne();
+  if(i==null){$("#rmSel").textContent="None";$("#rmFrom").textContent="Click a key on the keyboard.";$("#rmClear").disabled=true}
+  else{const s=selSlot();$("#rmSel").textContent=slotName(s)||(S.layer?"Default":"—");
+    $("#rmFrom").textContent=`${baseLabel(i)||"Slot "+i} on ${LAYERS[S.layer][1]} layer`+(S.layer&&!s.keyCmd?" · uses firmware default":"");$("#rmClear").disabled=false}
+  renderPick();
+}
+function assign(slot){
+  const i=selOne();if(i==null)return toast("Select a key first","bad");
+  snapshot();const arr=S.prof[LAYERS[S.layer][0]];
+  const n={...arr[i],keyCmd:0,keyType:0,keyCode:0,keyText:"",keyIcon:"",keyMapped:0};delete n.modMask;
+  if(slot){Object.assign(n,slot);n.keyText=slotName(n);n.keyMapped=isFactory(S.layer,i,n)?0:1}
+  arr[i]=n;render();
+}
+
+// ---------- analog panels ----------
+const QUICK=[["All",()=>PHYS],["WASD",()=>[44,64,65,66]],["Letters",()=>PHYS.filter(i=>{const f=FACTORY[i];return f&&f[1]===0&&f[2]>=4&&f[2]<=29})],["Numbers",()=>range(22,31)],["Invert",()=>PHYS.filter(i=>!S.sel.has(i))],["None",()=>[]]];
+function buildQuick(id){const q=$(id);for(const[n,f]of QUICK)q.append(el("button",{class:"btn sm",onclick:()=>{S.sel=new Set(f());render()}},n))}
+const setP=(r,v,min,max)=>{r.value=v;r.style.setProperty("--p",((v-min)/(max-min)*100)+"%")};
+function common(vals){if(!vals.length)return null;return vals.every(v=>v===vals[0])?vals[0]:null}
+function renderAct(){
+  const p=S.prof.performance,ids=[...S.sel],r=$("#actRange"),n=$("#actNum");
+  const v=common(ids.map(i=>pv("actuation",i)));
+  $("#actVal").firstChild.textContent=ids.length?(v==null?"mixed":fmt(v)):"—";
+  $("#actSelInfo").textContent=ids.length?`${ids.length} key${ids.length>1?"s":""} selected`:"Select keys to edit.";
+  r.disabled=n.disabled=!ids.length;setP(r,v??pv("actuation",ids[0]??0),.2,2);n.value=v==null?"":fmt(v);
+}
+function renderRt(){
+  const p=S.prof.performance,ids=[...S.sel];
+  $("#rtOn").checked=rtOn();
+  const forced=(S.prof.socd?.mode??"off")!=="off";$("#rtOn").disabled=forced;$("#rtOn").closest(".tog").title=forced?"Forced on by Last Win / RDT":"";
+  const d=common(ids.map(i=>pv("down",i))),u=common(ids.map(i=>pv("up",i)));
+  $("#dnVal").firstChild.textContent=ids.length?(d==null?"mixed":fmt(d)):"—";
+  $("#upVal").firstChild.textContent=ids.length?(u==null?"mixed":fmt(u)):"—";
+  $("#rtSelInfo").textContent=ids.length?`${ids.length} key${ids.length>1?"s":""} selected`:"Select keys to edit.";
+  for(const[id,val]of[["#dnRange",d],["#upRange",u]]){const r=$(id);r.disabled=!ids.length;setP(r,val??PERF_DEF.dn,.01,2)}
+}
+function setPerf(field,v,min){
+  v=Math.round(Math.min(2,Math.max(min,+v))*100)/100;if(!isFinite(v)||!S.sel.size)return;
+  const p=perf();for(const i of S.sel)p[field][i]=v;render();
+}
+function renderSet(){
+  const d=S.dev,info=$("#devinfo");info.textContent="";
+  const rows=d?.connected?[["Model",d.model],["Firmware",d.firmware],["Device",d.name],["Rapid Trigger",d.rapidTrigger?"on":"off"],["Turbo",d.turbo?"on":"off"],["Last Win",d.lw?"on":"off"],["RDT",d.rdt?"on":"off"]]:[["Status","Not connected"],["Detail",d?.error||"—"]];
+  for(const[k,v]of rows)info.append(el("dt",{},k),el("dd",{class:"num"},String(v)));
+  $("#turbo").checked=S.prof.performance?S.prof.performance.turbo:!!S.dev?.turbo;$("#perfOn").checked=!!S.prof.performance;
+}
+
+
+// ---------- LW / RDT ----------
+const SOCD_MODES=[["off","Off"],["lw","Last Win"],["rdt","Release Dual-Trigger"]];
+const SOCD_DESC={
+  off:"Both off. Apply turns LW and RDT off on the keyboard.",
+  lw:"Last Win (SOCD): when both keys of a pair are held, only the one pressed last counts. Release it and the other comes back. Typical: A ⇄ D, W ⇄ S.",
+  rdt:"Release Dual-Trigger: releasing the first key taps the second one. Typical: A → D and D → A to counter-strafe instantly.",
+};
+const nameOf=i=>baseLabel(i)||"slot "+i;
+function socd(){return S.prof.socd??={mode:"off",lw:[],rdt:[]}}
+const curSocd=()=>S.prof.socd??{mode:S.dev?.lw?"lw":S.dev?.rdt?"rdt":"off",lw:[],rdt:[]};
+function socdMark(i){
+  const s=curSocd();if(s.mode==="off")return "";
+  const list=s[s.mode];
+  for(let g=0;g<list.length;g++){const[a,b]=list[g];
+    if(s.mode==="lw"&&(a===i||b===i))return "LW "+(g+1);
+    if(s.mode==="rdt"){if(a===i)return "→ "+nameOf(b);if(b===i&&!list.some(([x])=>x===i))return "trigger"}}
+  return "";
+}
+function socdClick(i){
+  const s=socd();if(s.mode==="off")return toast("Pick Last Win or RDT first","bad");
+  if(S.pend==null){S.pend=i;render();return}
+  const a=S.pend;S.pend=null;if(a===i){render();return}
+  snapshot();
+  if(s.mode==="lw"){s.lw=s.lw.filter(([x,y])=>![x,y].some(k=>k===a||k===i));s.lw.push([a,i])}
+  else{s.rdt=s.rdt.filter(([m])=>m!==a);s.rdt.push([a,i])}
+  render();
+}
+const SOCD_PRESETS={lw:[["A ⇄ D",[[64,66]]],["W ⇄ S",[[44,65]]],["Both",[[64,66],[44,65]]]],rdt:[["A → D, D → A",[[64,66],[66,64]]],["W → S, S → W",[[44,65],[65,44]]]]};
+function renderSocd(){
+  const s=curSocd(),seg=$("#socdMode");seg.textContent="";
+  for(const[m,n]of SOCD_MODES)seg.append(el("button",{class:m===s.mode?"on":"",onclick:()=>{snapshot();socd().mode=m;S.pend=null;render()}},n));
+  $("#socdDesc").textContent=SOCD_DESC[s.mode];
+  $("#socdNote").textContent=s.mode==="off"?"":"Turns Rapid Trigger on and turbo off when applied. Remaps on paired keys (Base layer) are replaced. Valve servers kick SOCD/snap-tap style inputs in CS2.";
+  $("#pairsTitle").textContent=s.mode==="rdt"?"Release → tap":"Pairs";
+  $("#pairHint").textContent=s.mode==="off"?"":S.pend!=null?`${nameOf(S.pend)} selected. Now click the ${s.mode==="lw"?"other key of the pair":"key to tap on release"}.`:"Click two keys on the keyboard to add a pair.";
+  const box=$("#pairs");box.textContent="";
+  if(s.mode!=="off"){const list=s[s.mode];
+    if(!list.length)box.append(el("span",{class:"hint"},"No pairs yet."));
+    list.forEach(([a,b],g)=>box.append(el("button",{class:"chip on",title:"Remove",onclick:()=>{snapshot();socd()[s.mode].splice(g,1);render()}},`${nameOf(a)} ${s.mode==="lw"?"⇄":"→"} ${nameOf(b)}  ✕`)));}
+  const pr=$("#socdPresets");pr.textContent="";
+  for(const[n,pairs]of SOCD_PRESETS[s.mode]??[])pr.append(el("button",{class:"btn sm",onclick:()=>{snapshot();const so=socd();so[s.mode]=clone(pairs);render()}},n));
+  if(s.mode!=="off")pr.append(el("button",{class:"btn sm",onclick:()=>{snapshot();socd()[s.mode]=[];render()}},"Clear"));
+}
+
+
+// ---------- lighting ----------
+// AE 01 00 00 mode speed bright color. color: 0 = rainbow, 1..7 = preset. Custom (19): per-key packets.
+const CUSTOM=19;
+const FX=[[0,"Off"],[2,"Static",1,0],[4,"Breathing",1,1],[3,"Spectrum"],[7,"Wave",1,1],[1,"Marquee"],[5,"Light on press",1,1],[10,"Ripple",1,1],[17,"Laser",1,1],[6,"Stars"],[8,"Surf to center"],[9,"Surf down"],[15,"Surf sideways"],[16,"Surf cross"],[11,"Glowing fish"],[12,"Fountain"],[18,"Random fountain"],[13,"Traffic"],[14,"Snake"],[CUSTOM,"Custom"]];
+const PRESETS=["ff0000","00ff00","0000ff","ffff00","ff00ff","00ffff","ffffff"];
+const fxOf=m=>FX.find(f=>f[0]===m)??FX[0];
+const LIGHT_DEF={mode:3,speed:5,bright:9,color:0,keys:{}};
+const curLight=()=>S.prof.lighting??LIGHT_DEF;
+function light(){return S.prof.lighting??=clone(LIGHT_DEF)}
+async function writeLighting(L,tx){
+  const go=tx??(async(pk,_l,m)=>{const w=waitFor(m,300);await send(pk);await w});
+  const n=v=>Math.max(0,Math.min(9,v|0));
+  if(L.mode!==CUSTOM)return go(pkt(0xAE,1,0,0,L.mode,n(L.speed),n(L.bright),L.color|0),"AE lighting",first(0xAE));
+  const data=[];for(const i of PHYS){const c=L.keys?.[i];data.push(128+i,...(c?[0,2,4].map(o=>parseInt(c.slice(o,o+2),16)):[0,0,0]))}
+  for(let p=0;p<7;p++){const ch=data.slice(p*52,p*52+52),a=pkt(0xAE,1,0,0,CUSTOM,6,n(L.bright),0xFF);a.set(ch,8);a[8+ch.length]=0xFF;
+    await go(a,`AE custom ${p+1}`,first(0xAE))}
+}
+let lightT;
+function pushLight(){ // live preview on the keyboard
+  clearTimeout(lightT);lightT=setTimeout(()=>{if(S.dev?.connected&&S.dev.ansi&&S.prof.lighting)excl(()=>writeLighting(S.prof.lighting)).catch(e=>toast(e.message,"bad"))},120);
+}
+function setLight(f){snapOnce();f(light());render();pushLight()}
+function renderLight(){
+  const L=curLight(),[m,,pre,rb]=fxOf(L.mode),custom=m===CUSTOM,noCustom=S.dev?.connected&&S.dev.fw<20;
+  const fx=$("#fxList");fx.textContent="";
+  for(const[id,name]of FX)fx.append(el("button",{class:"chip"+(id===L.mode?" on":""),disabled:id===CUSTOM&&noCustom,onclick:()=>setLight(l=>{
+    l.mode=id;const[, ,p2,r2]=fxOf(id);if(!(r2&&l.color===0)&&!(p2&&l.color>0))l.color=r2?0:p2?7:0})},name));
+  $("#brVal").textContent=L.bright;setP($("#brRange"),L.bright,0,9);
+  $("#spVal").textContent=custom||!m?"—":L.speed;setP($("#spRange"),L.speed,0,9);$("#spRange").disabled=custom||!m;
+  const sw=$("#swatches");sw.textContent="";
+  sw.append(el("button",{class:"swatch rainbow"+(rb&&L.color===0?" on":""),title:"Rainbow",disabled:!rb,onclick:()=>setLight(l=>l.color=0)}));
+  PRESETS.forEach((c,i)=>{const b=el("button",{class:"swatch"+(pre&&L.color===i+1?" on":""),title:"#"+c,disabled:!pre,onclick:()=>setLight(l=>l.color=i+1)});b.style.background="#"+c;sw.append(b)});
+  $("#lightHint").textContent=!m?"Lighting off.":custom?"Custom: paint keys on the right. Unpainted keys stay dark.":pre||rb?"":"This effect has its own colors.";
+  $("#paintBox").style.visibility=custom?"visible":"hidden";
+  $("#paintInfo").textContent=S.sel.size?`${S.sel.size} key${S.sel.size>1?"s":""} selected`:"Select keys, then paint.";
+  $("#paintSel").disabled=$("#paintClr").disabled=!S.sel.size;
+}
+function paint(c){if(!S.sel.size)return;setLight(l=>{for(const i of S.sel)c?l.keys[i]=c:delete l.keys[i]})}
+
+// ---------- live travel ----------
+let tracking=false;
+async function trackLoop(){
+  if(tracking)return;tracking=true;
+  while(tracking&&(S.tab==="act"||S.tab==="rt")&&!document.hidden&&S.dev?.connected){
+    try{await travelOnce()}catch{break}
+    drawTravel();
+  }
+  tracking=false;travelStop();
+  S.heights.fill(0);drawTravel();
+}
+const rest=new Array(126).fill(255); // per-key resting offset (some sensors idle at ~0.2 mm)
+function drawTravel(){
+  let best=-1,bh=0;S.live={best:-1,h:0};
+  for(const i of PHYS){const raw=S.heights[i];if(tracking)rest[i]=Math.min(rest[i],raw);
+    let h=raw-(rest[i]===255?0:rest[i]);h=h>6?h:0;const k=keyEls[i];
+    k.querySelector(".fill").style.height=Math.min(100,h/2)+"%";k.classList.toggle("down",h>0);if(h>bh){bh=h;best=i}}
+  S.live={best,h:bh};
+  const p=S.prof.performance;
+  for(const sfx of["",'2']){
+    $("#mLvl"+sfx).style.height=Math.min(100,bh/2)+"%";
+    $("#mNow"+sfx).textContent=fmt(bh/100);
+    const ref=best>=0?best:selOne()??[...S.sel][0];
+    $("#mKey"+sfx).textContent=S.lastAct?S.lastAct:(best>=0?(baseLabel(best)||"slot "+best):"press a key");
+    const ap=ref!=null&&p?p.actuation[ref]:PERF_DEF.act;$("#mAp"+sfx).style.top=Math.min(100,ap/2*100)+"%";
+  }
+}
+
+// ---------- render ----------
+const TITLES={remap:"Remap",act:"Actuation",rt:"Rapid Trigger",socd:"Last Win / RDT",light:"Lighting",set:"Settings"};
+function render(){
+  $("#tabTitle").textContent=TITLES[S.tab];
+  $$("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===S.tab));
+  $$(".panel>section").forEach(s=>s.classList.toggle("on",s.id==="p-"+S.tab));
+  renderBoardbar();renderKeys();
+  if(S.tab==="remap")renderRemapPanel();else if(S.tab==="act")renderAct();else if(S.tab==="rt")renderRt();else if(S.tab==="socd")renderSocd();else if(S.tab==="light")renderLight();else renderSet();
+  markDirty();
+}
+function setTab(t){if(t===S.tab)return;S.sel.clear();S.pend=null;S.tab=t;render();if(t==="act"||t==="rt")trackLoop()}
+
+// ---------- device (WebHID) ----------
+// Vendor interface: usage page 0xFF00, report ID 4, 63-byte payloads. See PROTOCOL.md.
+const VID=0x352d,RID=4,LEN=63,SLOTS=126,ANSI=["11,1,1","11,4,1"];
+const MODELS={"11,1,1":"A75","11,4,1":"A75","11,4,2":"A75 ISO","11,4,3":"A75 Pro","11,4,4":"A75 Ultra"};
+const H={dev:null,wait:[],lock:Promise.resolve(),rows:0,travelDone:null};
+const pkt=(...h)=>{const a=new Uint8Array(LEN);a.set(h);return a};
+function excl(fn){const p=H.lock.then(fn,fn);H.lock=p.catch(()=>{});return p} // one exchange at a time
+function onReport(e){
+  if(e.reportId!==RID)return;
+  const d=new Uint8Array(e.data.buffer,e.data.byteOffset,e.data.byteLength);
+  if(d[0]===0xB7)return onTravel(d);
+  for(const w of H.wait.slice())if(w.match(d)){H.wait.splice(H.wait.indexOf(w),1);w.res(d)}
+}
+function waitFor(match,ms){return new Promise(res=>{const w={match,res};H.wait.push(w);setTimeout(()=>{const i=H.wait.indexOf(w);if(i>=0){H.wait.splice(i,1);res(null)}},ms)})}
+const send=p=>H.dev.sendReport(RID,p);
+async function transact(p,match,ms=400){for(let t=0;t<2;t++){const w=waitFor(match,ms);await send(p);const r=await w;if(r)return r}return null}
+const first=b=>d=>d[0]===b;
+
+async function identity(){
+  const r=await transact(pkt(0xA0,2),d=>d.length>20&&d[0]===0xA0&&d[1]===2&&d[2]===0);
+  if(!r)throw new Error("Keyboard didn't answer");
+  const mb=[r[4],r[5],r[6]]+"",fw=+`${r[8]}${r[7]}`;
+  return{connected:true,name:H.dev.productName,model:MODELS[mb]??`Unknown (${mb})`,ansi:ANSI.includes(mb),
+    fw,firmware:`0.${r[8]}${r[7]}`,precise:fw>=35,turbo:!!r[15],rapidTrigger:!!r[16],rdt:!!r[18],lw:!!r[19]};
+}
+const isVendor=d=>d.vendorId===VID&&d.collections.some(c=>c.usagePage===0xff00&&(c.outputReports??[]).some(r=>r.reportId===RID));
+async function attach(d){
+  if(H.dev===d&&d.opened)return;
+  try{if(!d.opened)await d.open();d.addEventListener("inputreport",onReport);H.dev=d;S.dev=await excl(identity)}
+  catch(e){H.dev=null;S.dev={connected:false,error:e.message};if(/open|access/i.test(e.message))S.dev.error+=navigator.platform.startsWith("Linux")?" (Linux: needs the udev rule from the README)":""}
+  devChanged();
+}
+function devChanged(){
+  const d=S.dev,c=!!d?.connected;document.body.classList.toggle("nodev",!c);
+  $("#devWarn").textContent=!c?(d?.error??""):!d.ansi?`${d.model} isn't supported yet (A75 ANSI only)`:!d.precise?`Firmware ${d.firmware}: only remapping works (analog needs 0.035+)`:"";
+  render();if(c&&(S.tab==="act"||S.tab==="rt"))trackLoop();
+}
+async function connect(){
+  if(!navigator.hid)return toast("Needs Chrome, Edge or another Chromium browser (WebHID)","bad");
+  const ds=await navigator.hid.requestDevice({filters:[{vendorId:VID,usagePage:0xff00}]}).catch(()=>[]);
+  const d=ds.find(isVendor)??ds[0];if(d)attach(d);
+}
+async function autoConnect(){
+  if(!navigator.hid){$("#connectTxt").textContent="Needs a Chromium browser";$("#connect").disabled=true;return}
+  navigator.hid.addEventListener("connect",e=>{if(isVendor(e.device))attach(e.device)});
+  navigator.hid.addEventListener("disconnect",e=>{if(e.device===H.dev){H.dev=null;tracking=false;S.dev={connected:false};devChanged()}});
+  const d=(await navigator.hid.getDevices()).find(isVendor);if(d)attach(d);
+}
+
+// key travel: B6 03 01 → three B7 rows (0.01 mm units)
+function onTravel(d){
+  const row=d[3],[b,n]=row===0?[0,59]:row===1?[59,59]:row===2?[118,8]:[];if(b==null)return;
+  for(let k=0;k<n;k++){const v=d[4+k]??0;S.heights[b+k]=v<2?0:v}
+  H.rows|=1<<row;if(H.rows===7)H.travelDone?.();
+}
+const travelOnce=()=>excl(async()=>{H.rows=0;const done=new Promise(r=>{H.travelDone=r;setTimeout(r,150)});await send(pkt(0xB6,3,1));await done;H.travelDone=null});
+const travelStop=()=>H.dev&&excl(()=>send(pkt(0xB6,3,0))).catch(()=>{});
+
+// ---------- packet builders ----------
+function slotBytes(s,idx,rtp){
+  if(rtp)return[idx,0xF8,...rtp];
+  const o=[0,0,0,0,0,0],cmd=s?.keyCmd??0;if(!cmd)return o; // zeros = firmware default
+  const ty=s.keyType??0;o[0]=idx;o[1]=cmd;
+  if(ty===0){o[2]=s.modMask??0;o[3]=s.keyCode??0}else if(ty===1||ty===2)o[2]=s.keyCode??0;
+  return o;
+}
+function layerSlots(arr){const out=Array(SLOTS).fill(null);(arr??[]).forEach((it,i)=>{const x=it?.keyIndex??i;if(x<SLOTS)out[x]=it});return out}
+function remapPacket(slots,rtp,chunk,lid){
+  const a=pkt(0xA0,2,4,chunk,14,lid);
+  for(let i=0;i<9;i++){const x=(chunk-1)*9+i;if(x>=SLOTS)break;a.set(slotBytes(slots[x],x,rtp[x]),6+i*6)}
+  a[60]=0xA5;return a;
+}
+// LW pair g: [0,g,pos,1]. RDT main→trigger: [n,g,0,1] plus A7/A8 packets carrying the trigger's HID usage.
+function socdSlots(base,s){
+  const rtp=Array(SLOTS).fill(null),rdt=[];
+  if(s.mode==="lw")s.lw.forEach(([a,b],g)=>{rtp[a]=[0,g,0,1];rtp[b]=[0,g,1,1]});
+  if(s.mode==="rdt")for(const[m,t]of s.rdt){
+    let e=rdt.find(e=>e.t===t);
+    if(!e){const sl=base[t],f=FACTORY[t],code=sl?.keyCmd===252&&!sl.keyType?sl.keyCode:f&&f[0]===252&&f[1]===0?f[2]:0;
+      if(!code)throw new Error(`${nameOf(t)} can't be an RDT trigger (needs a normal key)`);
+      e={t,n:rdt.length+1,g:rdt.length,code};rdt.push(e)}
+    rtp[m]=[e.n,e.g,0,1];
+  }
+  return{rtp,rdt};
+}
+const mmByte=(v,lo,def)=>Math.round(Math.min(2,Math.max(lo,+(v??def)||def))*100);
+function perfPacket(sub,row,vals){const a=pkt(0xB6,sub,0,row),[b,n]=row<2?[row*59,59]:[118,8];a.set(vals.slice(b,b+n),4);return a}
+
+async function writeProfile(p,force){
+  const d=S.dev;
+  if(!d?.connected)throw new Error("Connect the keyboard first");
+  if(!d.ansi)throw new Error(`${d.model} isn't supported yet — this layout is A75 ANSI only`);
+  const layers=[["keyCodeDefault",1],["keyCodeFn1",2],["keyCodeFn2",3]].map(([k,id])=>[id,layerSlots(p[k])]);
+  if(!force&&!layers[0][1].some(s=>s?.keyCmd===255))throw new Error("FNGUARD");
+  const socd=d.precise?p.socd:null,pf=d.precise?p.performance:null;
+  const{rtp,rdt}=socd?socdSlots(layers[0][1],socd):{rtp:Array(SLOTS).fill(null),rdt:[]};
+  const none=Array(SLOTS).fill(null),miss=[];let total=0;
+  const tx=async(pk,label,match)=>{total++;if(!await transact(pk,match))miss.push(label)};
+  for(const[id,slots]of layers)for(let c=1;c<=14;c++)
+    await tx(remapPacket(slots,id===1?rtp:none,c,id),`layer ${id} chunk ${c}`,r=>r[0]===0xA0&&r[1]===2&&r[2]===4&&r[3]===c&&r[5]===id);
+  if(socd&&socd.mode!=="off"){
+    await tx(pkt(0xAA,0,1),"AA",first(0xAA));
+    for(const{n,code}of rdt){
+      await tx(pkt(0xA7,n,0,0x2B,1),`A7 ${n}`,first(0xA7));
+      const b=pkt(0xA8,n,1,1,1,0x26,1);b.set([2,code,1,0,0x6D,3,code],37);await tx(b,`A8 ${n}`,first(0xA8));
+    }
+  }
+  if(pf){
+    const arr=(k,lo,def)=>Array.from({length:SLOTS},(_,i)=>mmByte(pf[k]?.[i],lo,def));
+    for(const[sub,vals]of[[1,arr("actuation",.2,2)],[4,arr("down",.01,.15)],[5,arr("up",.01,.15)]])
+      for(let r=0;r<3;r++)await tx(perfPacket(sub,r,vals),`B6 ${sub} row ${r}`,first(0xB6));
+  }
+  if(socd||pf){
+    let turbo=pf?.turbo??d.turbo,rt=pf?.rapidTrigger??d.rapidTrigger;
+    const lw=socd?socd.mode==="lw":d.lw,rd=socd?socd.mode==="rdt":d.rdt;
+    if(lw||rd){rt=true;turbo=false} // LW/RDT need RT on and turbo off
+    await tx(pkt(0xB5,0,0x1E,1,0,0,1,+!!turbo,+!!rt,0,(+lw)|(+rd<<1)),"B5",first(0xB5));
+  }
+  if(p.lighting)await writeLighting(p.lighting,tx);
+  return{miss,total,skipped:!d.precise&&!!(p.socd||p.performance)};
+}
+
+// ---------- profiles (browser storage) ----------
+const store={
+  all(){try{return JSON.parse(localStorage.getItem("deerctl:profiles"))??{}}catch{return{}}},
+  save(all){localStorage.setItem("deerctl:profiles",JSON.stringify(all))},
+  names(){return Object.keys(this.all()).sort((a,b)=>a.localeCompare(b))},
+  get(n){return this.all()[n]},
+  put(n,p){const a=this.all();a[n]=p;this.save(a)},
+  del(n){const a=this.all();delete a[n];this.save(a)},
+};
+async function refreshList(){
+  const names=store.names(),s=$("#plist");s.textContent="";
+  if(!S.name)s.append(el("option",{value:""},S.prof.showName+" (unsaved)"));
+  for(const n of names)s.append(el("option",{value:n},n));
+  s.value=S.name??"";
+}
+function load(p,name){S.prof=normalize(clone(p));S.name=name;S.saved=name?JSON.stringify(S.prof):null;S.undo=[];S.sel.clear();refreshList();render()}
+async function saveAs(name){
+  name=name?.trim();if(!name)return false;S.prof.showName=name;S.prof.storageName="deerctl_"+name;
+  store.put(name,clone(S.prof));
+  S.name=name;S.saved=JSON.stringify(S.prof);await refreshList();markDirty();return true;
+}
+async function apply(force=false){
+  if(!S.name&&!await saveAs(prompt("Profile name",S.prof.showName)))return;
+  if(dirty())await saveAs(S.name);
+  const b=$("#apply");b.disabled=true;$("#applyTxt").textContent="Writing…";
+  const wasTracking=tracking;tracking=false;await new Promise(r=>setTimeout(r,30));
+  try{const r=await excl(()=>writeProfile(S.prof,force));localStorage.setItem("deerctl:active",S.name);
+    r.miss.length?toast(`${r.miss.length} of ${r.total} packets not confirmed: ${r.miss.join(", ")}`,"bad")
+      :toast(r.skipped?`Applied keymap only (firmware ${S.dev.firmware})`:`Applied “${S.name}”`);
+    S.dev={...S.dev,...await excl(identity).catch(()=>({}))};renderSet();
+  }catch(e){
+    if(e.message==="FNGUARD"){if(confirm("The Base layer has no Fn key, so you couldn't reach the Fn layers anymore.\n\nWrite anyway?"))return apply(true)}
+    else toast(e.message,"bad")}
+  finally{b.disabled=false;$("#applyTxt").textContent="Apply";if(wasTracking)trackLoop()}
+}
+
+// ---------- wiring ----------
+let tt;function toast(m,c=""){const t=$("#toast");t.textContent=m;t.className="toast show "+c;clearTimeout(tt);tt=setTimeout(()=>t.className="toast",2400)}
+$$("nav button").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+$("#plist").onchange=async e=>{const n=e.target.value;if(!n)return;if(dirty()&&!confirm("Discard unsaved changes?")){e.target.value=S.name??"";return}load(store.get(n),n)};
+$("#pmenuBtn").onclick=e=>{e.stopPropagation();$("#pmenu").classList.toggle("open")};
+addEventListener("click",()=>$("#pmenu").classList.remove("open"));
+$$("#pmenu .pop button").forEach(b=>b.onclick=async()=>{
+  const a=b.dataset.act;
+  if(a==="new"){if(dirty()&&!confirm("Discard unsaved changes?"))return;load(newProfile("New profile"),null)}
+  else if(a==="dup"){const n=prompt("Name for copy",S.prof.showName+" copy");if(n)await saveAs(n)}
+  else if(a==="rename"){const old=S.name,n=prompt("Rename to",S.prof.showName);if(n&&await saveAs(n)&&old&&old!==n){store.del(old);refreshList()}}
+  else if(a==="import")$("#file").click();
+  else if(a==="export"){const u=URL.createObjectURL(new Blob([JSON.stringify(S.prof,null,1)],{type:"application/json"}));const l=el("a",{href:u,download:(S.prof.showName||"profile")+".json"});l.click();URL.revokeObjectURL(u)}
+  else if(a==="revert"){if(S.saved){S.prof=JSON.parse(S.saved);render()}}
+  else if(a==="delete"){if(!S.name||!confirm(`Delete profile “${S.name}”?`))return;store.del(S.name);S.name=null;S.saved=null;refreshList();render()}
+});
+$("#file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const p=JSON.parse(await f.text());load(p,null);toast(`Imported ${f.name}`)}catch(err){toast("Bad file: "+err.message,"bad")}e.target.value=""};
+$("#apply").onclick=()=>apply();
+$("#rmClear").onclick=()=>assign(factSlot(S.layer,selOne()));
+$("#actRange").oninput=e=>{snapOnce();setPerf("actuation",e.target.value,.2)};
+$("#actNum").onchange=e=>{snapshot();setPerf("actuation",e.target.value,.2)};
+for(const v of[.2,.5,1,1.5,2])$("#actPresets").append(el("button",{class:"chip",onclick:()=>{snapshot();setPerf("actuation",v,.2)}},fmt(v)));
+$("#dnRange").oninput=e=>{snapOnce();setPerf("down",e.target.value,.01);if($("#rtLink").checked)setPerf("up",e.target.value,.01)};
+$("#upRange").oninput=e=>{snapOnce();setPerf("up",e.target.value,.01);if($("#rtLink").checked)setPerf("down",e.target.value,.01)};
+$("#rtOn").onchange=e=>{snapshot();perf().rapidTrigger=e.target.checked;render()};
+$("#turbo").onchange=e=>{snapshot();perf().turbo=e.target.checked;render()};
+$("#perfOn").onchange=e=>{snapshot();if(e.target.checked)perf();else delete S.prof.performance;render()};
+$("#factoryMap").onclick=()=>{snapshot();const f=newProfile("");for(const[k]of LAYERS)S.prof[k]=f[k];render();toast("Keymap reset — Apply to write")};
+$("#factoryPerf").onclick=()=>{snapshot();const p=perf();p.actuation.fill(2);p.down.fill(.01);p.up.fill(.01);render();toast("Analog reset — Apply to write")};
+let snapT=0;function snapOnce(){const n=Date.now();if(n-snapT>800)snapshot();snapT=n}
+buildQuick("#actQuick");buildQuick("#rtQuick");buildQuick("#lightQuick");
+$("#brRange").oninput=e=>setLight(l=>l.bright=+e.target.value);
+$("#spRange").oninput=e=>setLight(l=>l.speed=+e.target.value);
+$("#paintSel").onclick=()=>paint($("#paint").value.slice(1));
+$("#paintClr").onclick=()=>paint(null);
+PRESETS.forEach(c=>{const b=el("button",{class:"swatch",title:"#"+c,onclick:()=>{$("#paint").value="#"+c;paint(c)}});b.style.background="#"+c;$("#paintSw").append(b)});
+
+const pressed=[];
+$("#tester").addEventListener("keydown",e=>{e.preventDefault();e.stopPropagation();if(e.repeat)return;
+  const mods=[e.ctrlKey&&"Ctrl",e.shiftKey&&"Shift",e.altKey&&"Alt",e.metaKey&&"Meta"].filter(Boolean),isMod=/^(Control|Shift|Alt|Meta)/.test(e.code);
+  pressed.unshift((isMod?[]:mods).concat(e.code||e.key).join("+"));pressed.length=Math.min(pressed.length,14);
+  const p=$("#pressed");p.textContent="";for(const s of pressed)p.append(el("b",{},s))});
+addEventListener("keydown",e=>{
+  if(!e.repeat&&tracking&&S.live?.best>=0){const b=S.live.best;S.lastAct=`${baseLabel(b)||"slot "+b} actuated at ${fmt(S.live.h/100)} mm`;clearTimeout(S.lastT);S.lastT=setTimeout(()=>S.lastAct=null,4000)}
+  if(/INPUT|SELECT/.test(e.target.tagName))return;
+  if(tracking&&!e.ctrlKey&&!e.metaKey&&e.key.length===1)return;
+  const mod=e.ctrlKey||e.metaKey;
+  if(mod&&e.key==="s"){e.preventDefault();apply()}
+  else if(mod&&e.key==="z"){e.preventDefault();const u=S.undo.pop();if(u){S.prof=JSON.parse(u);render()}}
+  else if(mod&&e.key==="a"&&S.tab!=="remap"){e.preventDefault();S.sel=new Set(PHYS);render()}
+  else if(e.key==="Escape"){S.sel.clear();render()}
+  else if((e.key==="Delete"||e.key==="Backspace")&&S.tab==="remap"&&selOne()!=null){e.preventDefault();assign(factSlot(S.layer,selOne()))}
+});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(S.tab==="act"||S.tab==="rt"))trackLoop()});
+addEventListener("beforeunload",e=>{travelStop();if(dirty()){e.preventDefault();e.returnValue=""}});
+
+buildKb();buildCats();
+$("#connect").onclick=connect;
+(async()=>{
+  // one-time import when served by `deerctl serve`, which keeps profiles in ~/.config/deerctl
+  if(localStorage.getItem("deerctl:profiles")==null)try{
+    const r=await fetch("api/profiles");if(r.ok)for(const n of await r.json()){const q=await fetch("api/profiles/"+encodeURIComponent(n));if(q.ok)store.put(n,await q.json())}
+  }catch{}
+  const names=store.names(),act=localStorage.getItem("deerctl:active");
+  const pick=names.includes(act)?act:names[0];
+  if(pick)load(store.get(pick),pick);else{refreshList();render()}
+  autoConnect();
+})();
+</script>
+</body>
+</html>
