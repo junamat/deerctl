@@ -3,12 +3,14 @@
 <head>
 <meta charset="utf-8">
 <title>deerctl</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23171614'/%3E%3Cg fill='none' stroke='%23e6d8b8' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 28v-8c0-3 2-5 5-5s5 2 5 5v8'/%3E%3Cpath d='M13 15 8 10V4M8 10 4 8M19 15l5-5V4M24 10l4-2'/%3E%3C/g%3E%3C/svg%3E">
+<meta name="theme-color" content="#0d0d0c">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{
-  --bg:#0b0c0e;--rail:#0f1013;--panel:#141619;--elev:#1b1d21;--cap:#212429;--cap-hi:#292d33;--cap-edge:#16181b;
-  --line:#25282d;--fg:#ececee;--mute:#868b94;--faint:#4a4f57;
-  --acc:#ffb020;--acc-ink:#1d1300;--acc-soft:rgba(255,176,32,.14);--bad:#ff5d5d;--good:#4fd48a;
+  --bg:#0d0d0c;--rail:#121211;--panel:#151513;--elev:#1c1b19;--cap:#22211e;--cap-hi:#2c2a26;--cap-edge:#171614;
+  --line:#2a2925;--fg:#ece8e0;--mute:#8d887e;--faint:#4d4a44;
+  --acc:#e6d8b8;--acc-ink:#1c1810;--acc-soft:rgba(230,216,184,.12);--bad:#f2705f;--good:#93cf8a;
   --u:58px;--r:9px;
 }
 *{box-sizing:border-box}
@@ -66,7 +68,7 @@ body.nodev .offline{display:inline-flex}
 .swatch:disabled{opacity:.25;cursor:default}
 input[type=color]{width:44px;height:32px;border:1px solid var(--line);border-radius:8px;background:var(--elev);padding:2px;cursor:pointer}
 .boardbar{display:flex;gap:10px;align-items:center;min-height:38px;width:100%;justify-content:center}
-#kb{position:relative;background:linear-gradient(#17191c,#131518);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:5px;box-shadow:0 30px 60px -30px rgba(0,0,0,.8);user-select:none}
+#kb{position:relative;background:linear-gradient(#191816,#141412);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:5px;box-shadow:0 30px 60px -30px rgba(0,0,0,.8);user-select:none}
 .row{display:flex;gap:5px}
 .k{position:relative;height:var(--u);border-radius:var(--r);background:linear-gradient(var(--cap-hi),var(--cap));border:1px solid var(--cap-edge);box-shadow:inset 0 -3px 0 rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.04);cursor:pointer;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px;transition:transform .05s}
 .k:hover{filter:brightness(1.15)}
@@ -75,7 +77,7 @@ header{flex-wrap:wrap}
 .k .lg{font-size:var(--kfs,12.5px);font-weight:600;line-height:1.1;text-align:center;position:relative;z-index:2;word-break:break-word}
 .k .sub{position:absolute;top:4px;left:6px;font-size:9.5px;color:var(--faint);z-index:2}
 .k .val{position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:10.5px;color:var(--mute);z-index:2}
-.k .fill{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(to top,rgba(255,176,32,.55),rgba(255,176,32,.18));z-index:1;pointer-events:none}
+.k .fill{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(to top,rgba(230,216,184,.55),rgba(230,216,184,.18));z-index:1;pointer-events:none}
 .k .tint{position:absolute;inset:0;background:var(--acc);opacity:0;z-index:0;pointer-events:none}
 .k.dim .lg{color:var(--faint);font-weight:500}
 .k.changed:before{content:"";position:absolute;top:5px;right:5px;width:5px;height:5px;border-radius:50%;background:var(--acc);z-index:3}
@@ -116,7 +118,7 @@ input[type=range]:disabled{opacity:.35}
 /* travel meter */
 .meter{display:flex;gap:14px;align-items:stretch;height:190px}
 .tube{position:relative;width:46px;border-radius:10px;background:var(--elev);border:1px solid var(--line);overflow:hidden}
-.tube .lvl{position:absolute;left:0;right:0;top:0;height:0;background:linear-gradient(rgba(255,176,32,.25),rgba(255,176,32,.6))}
+.tube .lvl{position:absolute;left:0;right:0;top:0;height:0;background:linear-gradient(rgba(230,216,184,.25),rgba(230,216,184,.6))}
 .tube .ap{position:absolute;left:-2px;right:-2px;height:2px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
 .meterinfo{display:flex;flex-direction:column;justify-content:space-between;font-size:12.5px;color:var(--mute)}
 .meterinfo b{color:var(--fg);font-size:18px}
@@ -141,7 +143,7 @@ input[type=range]:disabled{opacity:.35}
 </head>
 <body class="nodev">
 <nav>
-  <svg class="logo" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 28V18c0-3 2-5 6-5s6 2 6 5v10"/><path d="M12 13 7 8V3M7 8 3 6M20 13l5-5V3M25 8l4-2M9 10l-4 1M23 10l4 1"/></svg>
+  <svg class="logo" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 28v-8c0-3 2-5 5-5s5 2 5 5v8"/><path d="M13 15 8 10V4M8 10 4 8M19 15l5-5V4M24 10l4-2"/></svg>
   <button data-tab="remap" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h1M10 10h1M14 10h1M18 10h0M7 14h10"/></svg>Remap</button>
   <button data-tab="act"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v18M7 8l5-5 5 5"/><path d="M5 14h14"/></svg>Actuation</button>
   <button data-tab="rt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Rapid Trigger</button>
