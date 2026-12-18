@@ -24,7 +24,7 @@ browsers and to or from the official driver.
 Only the A75 ANSI layout is built in. Other DrunkDeer models connect read-only and Apply refuses
 to write to them. Firmware below 0.035 gets remapping only (analog settings use another encoding).
 
-**Live:** https://junamat.github.io/deerctl/
+**Live:** https://deerctl.junam.at/
 
 ### Hosting
 
