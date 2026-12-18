@@ -871,12 +871,12 @@ buildKb();buildCats();
 $("#connect").onclick=connect;
 (async()=>{
   // one-time import when served by `deerctl serve`, which keeps profiles in ~/.config/deerctl
-  if(localStorage.getItem("deerctl:profiles")==null)try{
+  if(localStorage.getItem("deerctl:profiles")==null&&/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname))try{
     const r=await fetch("api/profiles");if(r.ok)for(const n of await r.json()){const q=await fetch("api/profiles/"+encodeURIComponent(n));if(q.ok)store.put(n,await q.json())}
   }catch{}
   const names=store.names(),act=localStorage.getItem("deerctl:active");
   const pick=names.includes(act)?act:names[0];
-  if(pick)load(store.get(pick),pick);else{refreshList();render()}
+  if(pick)load(store.get(pick),pick);else{S.saved=JSON.stringify(S.prof);refreshList();render()}
   autoConnect();
 })();
 </script>
